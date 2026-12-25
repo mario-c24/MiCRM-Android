@@ -38,6 +38,25 @@ jobs:
         run: if [ ! -d android ]; then npx --yes --package=@capacitor/cli@^9.2.0 cap add android; fi
       - name: Build web app and sync Android project
         run: npm run android:sync
+      - name: Declare microphone permission for voice input
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          text = manifest.read_text(encoding='utf-8')
+          permissions = [
+              '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+          ]
+          missing = [line for line in permissions if line.split('"')[1] not in text]
+          if missing:
+              marker = '<application'
+              if marker not in text:
+                  raise SystemExit('AndroidManifest.xml no contiene <application')
+              text = text.replace(marker, '\n'.join(missing) + '\n    ' + marker, 1)
+              manifest.write_text(text, encoding='utf-8')
+          PY
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug
